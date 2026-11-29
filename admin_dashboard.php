@@ -8,8 +8,59 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
 
 $adminName = $_SESSION['full_name'] ?? 'ฤทธิไกร อ่ำเกิด';
 $todayYmd = date('Y-m-d');
+$flashError = '';
+
+function normalizeDashBookingEnum(string $raw): string
+{
+    $norm = mb_strtolower(trim($raw));
+    if (in_array($norm, ['approved', 'approve', 'completed', 'อนุมัติ', 'อนุมัติแล้ว', 'เสร็จสิ้น', 'เสร็จสิ้นการจอง'], true)) {
+        return 'approved';
+    }
+    if (in_array($norm, ['rejected', 'reject', 'ปฏิเสธ', 'ปฏิเสธแล้ว', 'ไม่อนุมัติ'], true)) {
+        return 'rejected';
+    }
+    if (in_array($norm, ['cancelled', 'cancel', 'ยกเลิก', 'ยกเลิกแล้ว'], true)) {
+        return 'cancelled';
+    }
+    return 'pending';
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $conn && isset($_POST['booking_id'])) {
+    $postBookingId = (int) ($_POST['booking_id'] ?? 0);
+    $postAction = trim((string) ($_POST['action'] ?? 'update_status'));
+
+    $bCheckPost = $conn->query("SHOW TABLES LIKE 'bookings'");
+    if ($postBookingId > 0 && $bCheckPost && $bCheckPost->num_rows > 0) {
+        if ($postAction === 'delete_rejected') {
+            $delStmt = $conn->prepare("DELETE FROM bookings WHERE id = ? AND LOWER(TRIM(status)) IN ('rejected', 'reject', 'ปฏิเสธ', 'ปฏิเสธแล้ว') LIMIT 1");
+            if ($delStmt) {
+                $delStmt->bind_param('i', $postBookingId);
+                $delStmt->execute();
+                $delStmt->close();
+            }
+            header('Location: admin_dashboard.php');
+            exit;
+        } else {
+            $rawDecision = (string) ($_POST['status_value'] ?? '');
+            $targetEnum = normalizeDashBookingEnum($rawDecision);
+            if (!in_array($targetEnum, ['pending', 'approved', 'rejected'], true)) {
+                $targetEnum = 'pending';
+            }
+            $updStmt = $conn->prepare('UPDATE bookings SET status = ? WHERE id = ? LIMIT 1');
+            if ($updStmt) {
+                $updStmt->bind_param('si', $targetEnum, $postBookingId);
+                $updStmt->execute();
+                $updStmt->close();
+            }
+            header('Location: admin_dashboard.php');
+            exit;
+        }
+    }
+}
 
 $totalRooms = 0;
+$roomIdByName = [];
+$userFullNameByEmail = [];
 $totalBookings = 0;
 $pendingCount = 0;
 $approvedCount = 0;
@@ -17,12 +68,33 @@ $todayBookingsCount = 0;
 $recentBookings = [];
 
 if ($conn) {
-    // 1. นับจำนวนห้องทั้งหมด
+    // โหลดชื่อผู้ใช้จากตาราง users เพื่อแสดงในป๊อปอัปอนุมัติ
+    $uCheck = $conn->query("SHOW TABLES LIKE 'users'");
+    if ($uCheck && $uCheck->num_rows > 0) {
+        $uListRes = $conn->query('SELECT email, full_name FROM users');
+        if ($uListRes) {
+            while ($uRow = $uListRes->fetch_assoc()) {
+                $emKey = mb_strtolower(trim((string) ($uRow['email'] ?? '')), 'UTF-8');
+                $fName = trim((string) ($uRow['full_name'] ?? ''));
+                if ($emKey !== '' && $fName !== '') {
+                    $userFullNameByEmail[$emKey] = $fName;
+                }
+            }
+        }
+    }
+
+    // 1. นับจำนวนห้องทั้งหมดและเก็บแผนที่ชื่อห้อง -> id
     $rCheck = $conn->query("SHOW TABLES LIKE 'rooms'");
     if ($rCheck && $rCheck->num_rows > 0) {
-        $rCountRes = $conn->query('SELECT COUNT(*) AS cnt FROM rooms');
-        if ($rCountRes && ($rRow = $rCountRes->fetch_assoc())) {
-            $totalRooms = (int) ($rRow['cnt'] ?? 0);
+        $rListRes = $conn->query('SELECT id, room_name FROM rooms');
+        if ($rListRes) {
+            while ($rRow = $rListRes->fetch_assoc()) {
+                $totalRooms++;
+                $rKey = mb_strtolower(trim((string) ($rRow['room_name'] ?? '')), 'UTF-8');
+                if ($rKey !== '') {
+                    $roomIdByName[$rKey] = (int) ($rRow['id'] ?? 0);
+                }
+            }
         }
     }
 
@@ -67,24 +139,53 @@ if ($conn) {
                         $timeText = substr((string) $b['start_time'], 0, 5) . ' - ' . substr((string) $b['end_time'], 0, 5);
                     }
 
+                    $bookerEmailRaw = trim((string) ($b['booker_email'] ?? ''));
                     $bookerDisplay = trim((string) ($b['booker_name'] ?? ''));
                     if ($bookerDisplay === '') {
-                        $bookerDisplay = trim((string) ($b['booker_email'] ?? 'อาจารย์ผู้จอง'));
+                        $bookerDisplay = $bookerEmailRaw !== '' ? $bookerEmailRaw : 'อาจารย์ผู้จอง';
                     }
+
+                    $bookerModalName = trim((string) ($b['booker_name'] ?? ''));
+                    if ($bookerModalName === '' && $bookerEmailRaw !== '') {
+                        $bookerModalName = $userFullNameByEmail[mb_strtolower($bookerEmailRaw, 'UTF-8')] ?? $bookerEmailRaw;
+                    }
+                    if ($bookerModalName === '') {
+                        $bookerModalName = $bookerDisplay;
+                    }
+
+                    $enumStatus = normalizeDashBookingEnum((string) ($b['status'] ?? 'pending'));
+                    if ($enumStatus === 'cancelled') {
+                        $enumStatus = 'rejected';
+                    }
+                    $modalStatusLabel = match ($enumStatus) {
+                        'approved' => 'อนุมัติแล้ว',
+                        'rejected' => 'ปฏิเสธแล้ว',
+                        default => 'รอดำเนินการ',
+                    };
 
                     $roomDisplay = trim((string) ($b['room_name'] ?? ''));
                     if ($roomDisplay === '') {
                         $roomDisplay = trim((string) ($b['room_type'] ?? 'ห้องประชุม 1'));
                     }
 
+                    $resolvedRoomId = (int) ($b['room_id'] ?? 0);
+                    if ($resolvedRoomId <= 0) {
+                        $roomKey = mb_strtolower($roomDisplay, 'UTF-8');
+                        $resolvedRoomId = $roomIdByName[$roomKey] ?? 0;
+                    }
+
                     $recentBookings[] = [
                         'id' => (int) ($b['id'] ?? 0),
+                        'room_id' => $resolvedRoomId,
                         'booker' => $bookerDisplay,
+                        'booker_modal' => $bookerModalName,
                         'datetime' => trim(formatShortThaiDate($bDate) . ($timeText !== '' ? ' ' . $timeText : '')),
                         'room' => $roomDisplay,
                         'topic' => trim((string) ($b['topic'] ?? ($b['purpose'] ?? '-'))) ?: '-',
                         'status_label' => $statusLabel,
                         'status_type' => $statusType,
+                        'enum_status' => $enumStatus,
+                        'modal_status_label' => $modalStatusLabel,
                     ];
                 }
             }
@@ -289,8 +390,19 @@ function formatShortThaiDate(string $ymd): string
                                         'cancelled' => 'bg-[#f58a8a] text-white',
                                         default => 'bg-[#7ee687] text-slate-900',
                                     };
+                                    $rowJson = json_encode([
+                                        'id' => $item['id'],
+                                        'booker' => $item['booker_modal'],
+                                        'datetime' => $item['datetime'],
+                                        'room' => $item['room'],
+                                        'enum_status' => $item['enum_status'],
+                                        'status_label' => $item['modal_status_label'],
+                                    ], JSON_UNESCAPED_UNICODE);
                                 ?>
-                                <tr class="<?= $rowBg ?> hover:bg-blue-50/50 transition">
+                                <tr class="<?= $rowBg ?> cursor-pointer hover:bg-blue-100/70 transition"
+                                    data-booking='<?= htmlspecialchars((string) $rowJson, ENT_QUOTES, 'UTF-8') ?>'
+                                    onclick="openApprovalModal(this)"
+                                    title="คลิกเพื่ออนุมัติ / เปลี่ยนสถานะรายการจองนี้ (<?= htmlspecialchars($item['room'], ENT_QUOTES, 'UTF-8') ?>)">
                                     <td class="px-4 py-3.5 font-medium text-slate-900">
                                         <?= htmlspecialchars($item['booker'], ENT_QUOTES, 'UTF-8') ?>
                                     </td>
@@ -318,6 +430,79 @@ function formatShortThaiDate(string $ymd): string
 
     </main>
 
+    <!-- Single Booking Approval Modal -->
+    <div id="approvalModal"
+         onclick="if (event.target === this) closeApprovalModal();"
+         class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm">
+        <div class="w-full max-w-5xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div class="flex items-center justify-between bg-[#182959] px-6 py-4 text-white">
+                <div class="flex items-center gap-3">
+                    <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/40 text-sm">✓</span>
+                    <h3 class="text-lg font-semibold">อนุมัติ / จัดการสถานะการจอง (<span id="modal_room_title"></span>)</h3>
+                </div>
+                <button type="button"
+                        onclick="closeApprovalModal()"
+                        aria-label="ปิดหน้าต่าง"
+                        class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-2xl leading-none text-white/80 transition hover:bg-white/15 hover:text-white">
+                    &times;
+                </button>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[820px] border-collapse text-left">
+                    <thead>
+                        <tr class="border-b border-slate-200 bg-[#f3f2f2] text-base font-bold text-slate-900">
+                            <th class="px-6 py-4">ผู้ขอจอง</th>
+                            <th class="px-6 py-4">วันที่-เวลา</th>
+                            <th class="px-6 py-4">ห้อง</th>
+                            <th class="px-6 py-4 text-center">สถานะ</th>
+                            <th class="px-6 py-4 text-center">เปลี่ยนสถานะ</th>
+                            <th class="w-16 px-4 py-4 text-center"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="bg-[#e6e6e6] text-base">
+                            <td id="modal_booker" class="px-6 py-5 font-medium text-slate-900"></td>
+                            <td id="modal_datetime" class="px-6 py-5 font-medium text-slate-900"></td>
+                            <td id="modal_room" class="px-6 py-5 font-medium text-slate-900"></td>
+                            <td class="px-6 py-5 text-center">
+                                <span id="modal_status_pill" class="inline-flex items-center justify-center rounded-full px-5 py-1.5 text-sm font-semibold"></span>
+                            </td>
+                            <td class="px-6 py-5 text-center">
+                                <form method="post" action="admin_dashboard.php" class="inline-flex flex-wrap items-center justify-center gap-4">
+                                    <input type="hidden" name="action" value="update_status">
+                                    <input type="hidden" id="modal_booking_id" name="booking_id" value="0">
+                                    <select id="modal_status_select" name="status_value"
+                                            class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 outline-none focus:border-blue-500">
+                                        <option value="pending">รอดำเนินการ</option>
+                                        <option value="approved">อนุมัติแล้ว</option>
+                                        <option value="rejected">ปฏิเสธแล้ว</option>
+                                    </select>
+                                    <button type="submit"
+                                            class="inline-flex items-center gap-1.5 rounded-xl bg-[#5475e8] px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-600">
+                                        บันทึก
+                                    </button>
+                                </form>
+                            </td>
+                            <td class="px-4 py-5 text-center">
+                                <form id="modal_delete_form" method="post" action="admin_dashboard.php" class="hidden"
+                                      onsubmit="return confirm('ยืนยันการลบรายการจองที่ปฏิเสธแล้วออกจากฐานข้อมูล ?');">
+                                    <input type="hidden" name="action" value="delete_rejected">
+                                    <input type="hidden" id="modal_delete_booking_id" name="booking_id" value="0">
+                                    <button type="submit"
+                                            title="ลบรายการที่ปฏิเสธแล้ว"
+                                            class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#e05252] text-base text-white shadow-sm transition hover:bg-red-600">
+                                        🗑
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
     <!-- Footer -->
     <footer class="bg-[#14234c] py-8 text-white">
         <div class="mx-auto flex max-w-7xl items-center gap-4 px-6 sm:px-8">
@@ -336,6 +521,52 @@ function formatShortThaiDate(string $ymd): string
     </footer>
 
     <script>
+    function openApprovalModal(rowEl) {
+        const data = JSON.parse(rowEl.getAttribute('data-booking') || '{}');
+        document.getElementById('modal_room_title').textContent = data.room || '';
+        document.getElementById('modal_booker').textContent = data.booker || '-';
+        document.getElementById('modal_datetime').textContent = data.datetime || '-';
+        document.getElementById('modal_room').textContent = data.room || '-';
+        document.getElementById('modal_booking_id').value = data.id || 0;
+        document.getElementById('modal_delete_booking_id').value = data.id || 0;
+
+        const enumStatus = data.enum_status || 'pending';
+        document.getElementById('modal_status_select').value = enumStatus;
+
+        const pill = document.getElementById('modal_status_pill');
+        pill.textContent = data.status_label || 'รอดำเนินการ';
+        pill.className = 'inline-flex items-center justify-center rounded-full px-5 py-1.5 text-sm font-semibold ';
+        if (enumStatus === 'approved') {
+            pill.className += 'bg-[#7ee687] text-slate-950';
+        } else if (enumStatus === 'rejected') {
+            pill.className += 'bg-[#e97474] text-white';
+        } else {
+            pill.className += 'bg-[#ffe36e] text-slate-900';
+        }
+
+        const delForm = document.getElementById('modal_delete_form');
+        if (delForm) {
+            delForm.classList.toggle('hidden', enumStatus !== 'rejected');
+            delForm.classList.toggle('inline', enumStatus === 'rejected');
+        }
+
+        const modal = document.getElementById('approvalModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+
+    function closeApprovalModal() {
+        const modal = document.getElementById('approvalModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape') {
+            closeApprovalModal();
+        }
+    });
+
     function toggleProfileMenu() {
         const menu = document.getElementById('profile_menu');
         menu.classList.toggle('hidden');

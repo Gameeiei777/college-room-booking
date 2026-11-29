@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/db.php';
+require __DIR__ . '/notifications_helper.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'teacher') {
     header('Location: index.php');
@@ -82,19 +83,37 @@ if ($conn && $roomName !== '') {
 }
 
 $defaultRoomType = (mb_strpos($roomName, 'คอมพิวเตอร์') !== false) ? 'ห้องคอมพิวเตอร์' : 'ห้องประชุม';
+$roomBuildingName = trim((string) ($room['building_name'] ?? ''));
+
+$notifData = getTeacherNotifications($conn, $userEmail, $userId);
 
 $timeSlots = [
-    '08:00 - 09:00',
-    '09:00 - 10:00',
-    '10:00 - 11:00',
-    '12:00 - 13:00',
-    '13:00 - 14:00',
-    '15:00 - 16:00',
+    '08:00 - 08:30',
+    '08:30 - 09:00',
+    '09:00 - 09:30',
+    '09:30 - 10:00',
+    '10:00 - 10:30',
+    '10:30 - 11:00',
+    '11:00 - 11:30',
+    '11:30 - 12:00',
+    '12:00 - 12:30',
+    '12:30 - 13:00',
+    '13:00 - 13:30',
+    '13:30 - 14:00',
+    '14:00 - 14:30',
+    '14:30 - 15:00',
+    '15:00 - 15:30',
+    '15:30 - 16:00',
+    '16:00 - 16:30',
+    '16:30 - 17:00',
 ];
 
-$selectedDate = trim((string) ($_GET['date'] ?? $_POST['booking_date'] ?? '2026-11-04'));
+$morningSlots = array_slice($timeSlots, 0, 8);
+$afternoonSlots = array_slice($timeSlots, 8);
+
+$selectedDate = trim((string) ($_GET['date'] ?? $_POST['booking_date'] ?? date('Y-m-d')));
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $selectedDate)) {
-    $selectedDate = '2026-11-04';
+    $selectedDate = date('Y-m-d');
 }
 
 $selectedType = trim((string) ($_GET['room_type'] ?? $_POST['room_type'] ?? $defaultRoomType));
@@ -117,6 +136,8 @@ if (isset($_POST['time_slots']) && is_array($_POST['time_slots'])) {
         }
     }
 }
+
+$hasPickedAfternoon = !empty(array_intersect($selectedSlots, $afternoonSlots));
 
 $flashError = '';
 
@@ -224,17 +245,27 @@ if ($hasBookingsTable && $hasBookingDateCol && ($hasTimeSlotCol || $hasStartEndC
             }
 
             $matchedSlots = [];
-            if ($hasTimeSlotCol && !empty($bRow['time_slot'])) {
-                $matchedSlots[] = trim((string) $bRow['time_slot']);
-            } elseif ($hasStartEndCols) {
-                $st = substr((string) ($bRow['start_time'] ?? ''), 0, 5);
-                $en = substr((string) ($bRow['end_time'] ?? ''), 0, 5);
-                if ($st !== '' && $en !== '') {
-                    foreach ($timeSlots as $slotCandidate) {
-                        [$candStart, $candEnd] = array_map('trim', explode('-', $slotCandidate));
-                        if ($candStart < $en && $candEnd > $st) {
-                            $matchedSlots[] = $slotCandidate;
-                        }
+            $st = '';
+            $en = '';
+
+            if ($hasStartEndCols && !empty($bRow['start_time']) && !empty($bRow['end_time'])) {
+                $st = substr((string) $bRow['start_time'], 0, 5);
+                $en = substr((string) $bRow['end_time'], 0, 5);
+            } elseif ($hasTimeSlotCol && !empty($bRow['time_slot'])) {
+                $tsParts = explode('-', (string) $bRow['time_slot']);
+                if (count($tsParts) === 2) {
+                    $st = trim($tsParts[0]);
+                    $en = trim($tsParts[1]);
+                } else {
+                    $matchedSlots[] = trim((string) $bRow['time_slot']);
+                }
+            }
+
+            if ($st !== '' && $en !== '') {
+                foreach ($timeSlots as $slotCandidate) {
+                    [$candStart, $candEnd] = array_map('trim', explode('-', $slotCandidate));
+                    if ($candStart < $en && $candEnd > $st) {
+                        $matchedSlots[] = $slotCandidate;
                     }
                 }
             }
@@ -270,13 +301,29 @@ if (!empty($_SESSION['temp_bookings'])) {
                 : true;
 
             foreach ((array) ($tb['time_slots'] ?? [$tb['time_slot'] ?? '']) as $ts) {
+                $ts = trim((string) $ts);
                 if ($ts !== '') {
-                    if ($tbIsApproved) {
-                        $bookedSlots[] = $ts;
-                        $approvedBookedSlots[] = $ts;
-                    } elseif ($tbIsMine) {
-                        $bookedSlots[] = $ts;
-                        $myPendingBookedSlots[] = $ts;
+                    $tbParts = explode('-', $ts);
+                    $tbMatched = [$ts];
+                    if (count($tbParts) === 2) {
+                        $tbSt = trim($tbParts[0]);
+                        $tbEn = trim($tbParts[1]);
+                        $tbMatched = [];
+                        foreach ($timeSlots as $slotCandidate) {
+                            [$candStart, $candEnd] = array_map('trim', explode('-', $slotCandidate));
+                            if ($candStart < $tbEn && $candEnd > $tbSt) {
+                                $tbMatched[] = $slotCandidate;
+                            }
+                        }
+                    }
+                    foreach ($tbMatched as $mSlot) {
+                        if ($tbIsApproved) {
+                            $bookedSlots[] = $mSlot;
+                            $approvedBookedSlots[] = $mSlot;
+                        } elseif ($tbIsMine) {
+                            $bookedSlots[] = $mSlot;
+                            $myPendingBookedSlots[] = $mSlot;
+                        }
                     }
                 }
             }
@@ -321,6 +368,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'book'
                     $placeholders[] = '?';
                     $types .= 'i';
                     $params[] = $roomId;
+                }
+                if (isset($bookingColumns['building_name'])) {
+                    $cols[] = 'building_name';
+                    $placeholders[] = '?';
+                    $types .= 's';
+                    $params[] = $roomBuildingName;
                 }
                 if ($hasRoomNameCol) {
                     $cols[] = 'room_name';
@@ -443,7 +496,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'book'
                 'time_slots' => $validSlotsToBook,
                 'status' => 'รอดำเนินการ',
             ];
-            header('Location: http://localhost/booking/teacher_dashboard.php?booked=1');
+            header('Location: teacher_dashboard.php?booked=1');
             exit;
         } else {
             $flashError = 'ไม่สามารถบันทึกการจองได้ กรุณาลองใหม่อีกครั้ง';
@@ -507,17 +560,18 @@ $calDay = (int) ($ymdParts[2] ?? 4);
                 </div>
             </a>
 
-            <div class="flex items-center gap-8">
-                <nav class="hidden md:flex items-center gap-8 text-base font-medium text-[#14234c]">
-                    <a href="teacher_dashboard.php" class="hover:text-blue-700">หน้าหลัก</a>
-                    <a href="my_bookings.php" class="hover:text-blue-700">ประวัติการจอง</a>
-                    <a href="contact.php" class="hover:text-blue-700">ติดต่อเรา</a>
+            <div class="flex items-center gap-4 sm:gap-6">
+                <nav class="hidden md:flex items-center gap-4 text-base font-medium text-[#14234c]">
+                    <a href="teacher_dashboard.php" class="rounded-lg px-4 py-2 hover:bg-slate-100 hover:text-blue-700">หน้าหลัก</a>
+                    <a href="my_bookings.php" class="rounded-lg px-4 py-2 hover:bg-slate-100 hover:text-blue-700">ประวัติการจอง</a>
                 </nav>
+
+                <?php renderNotificationBell($notifData); ?>
 
                 <!-- Profile Dropdown -->
                 <div class="relative inline-block">
                     <button type="button" onclick="toggleProfileMenu()"
-                            class="flex w-full items-center justify-between gap-3 rounded bg-slate-100 px-4 py-2.5 text-base font-medium text-slate-900 hover:bg-slate-200">
+                            class="flex w-full items-center justify-between gap-3 rounded-xl bg-slate-100 px-4 py-2.5 text-base font-medium text-slate-900 hover:bg-slate-200">
                         <span class="flex items-center gap-2.5">
                             <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-800 text-sm text-white">👤</span>
                             <span><?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?></span>
@@ -556,7 +610,7 @@ $calDay = (int) ($ymdParts[2] ?? 4);
         <?php endif; ?>
 
         <form id="bookingForm" action="Reserve.php?room_id=<?= $roomId ?>" method="post"
-              class="flex flex-col lg:flex-row items-stretch gap-8">
+              class="flex flex-col lg:flex-row items-start gap-8">
             <input type="hidden" name="action" value="book">
             <input type="hidden" name="room_id" value="<?= $roomId ?>">
             <input type="hidden" id="booking_date" name="booking_date" value="<?= htmlspecialchars($selectedDate, ENT_QUOTES, 'UTF-8') ?>">
@@ -637,35 +691,35 @@ $calDay = (int) ($ymdParts[2] ?? 4);
                         </div>
                     </div>
 
-                    <!-- Time Slot Bars -->
-                    <div class="mt-6 space-y-4">
-                        <?php foreach ($timeSlots as $slot): ?>
-                            <?php
-                                $isApprovedBooked = in_array($slot, $approvedBookedSlots, true);
-                                $isMyPending = in_array($slot, $myPendingBookedSlots, true);
-                                $isBooked = in_array($slot, $bookedSlots, true);
-                                $isPicked = (!$isBooked && in_array($slot, $selectedSlots, true));
-                                $barClass = $isBooked
-                                    ? 'bg-[#f58a8a] text-white text-sm font-medium cursor-not-allowed'
-                                    : ($isPicked
-                                        ? 'bg-[#15803d] ring-4 ring-emerald-300 border-2 border-[#052e16] shadow-md text-white font-semibold cursor-pointer'
-                                        : 'bg-[#7ee687] hover:bg-[#65d970] cursor-pointer');
-                                $slotTitle = $isApprovedBooked
-                                    ? 'ไม่ว่าง (ได้รับการอนุมัติแล้ว)'
-                                    : ($isMyPending
-                                        ? 'คุณจองเวลานี้ไว้แล้ว (รอดำเนินการ) กรุณายกเลิกในหน้าประวัติการจองหากต้องการจองใหม่'
-                                        : 'คลิกเพื่อเลือก/ยกเลิกช่วงเวลานี้');
+                    <!-- Time Slot Bars (08:00 - 12:00) -->
+                    <div class="mt-5 space-y-2.5">
+                        <?php
+                        $renderSlotRow = function (string $slot) use ($approvedBookedSlots, $myPendingBookedSlots, $bookedSlots, $selectedSlots): void {
+                            $isApprovedBooked = in_array($slot, $approvedBookedSlots, true);
+                            $isMyPending = in_array($slot, $myPendingBookedSlots, true);
+                            $isBooked = in_array($slot, $bookedSlots, true);
+                            $isPicked = (!$isBooked && in_array($slot, $selectedSlots, true));
+                            $barClass = $isBooked
+                                ? 'bg-[#f58a8a] text-white text-sm font-medium cursor-not-allowed'
+                                : ($isPicked
+                                    ? 'bg-[#15803d] ring-2 ring-emerald-300 border-2 border-[#052e16] shadow-md text-white font-semibold cursor-pointer'
+                                    : 'bg-[#7ee687] hover:bg-[#65d970] cursor-pointer');
+                            $slotTitle = $isApprovedBooked
+                                ? 'ไม่ว่าง (ได้รับการอนุมัติแล้ว)'
+                                : ($isMyPending
+                                    ? 'คุณจองเวลานี้ไว้แล้ว (รอดำเนินการ) กรุณายกเลิกในหน้าประวัติการจองหากต้องการจองใหม่'
+                                    : 'คลิกเพื่อเลือก/ยกเลิกช่วงเวลานี้');
                             ?>
-                            <div class="grid grid-cols-12 items-center gap-4">
-                                <div class="col-span-4 sm:col-span-3 text-base font-medium text-slate-900">
+                            <div class="grid grid-cols-12 items-center gap-3">
+                                <div class="col-span-5 sm:col-span-4 text-sm sm:text-base font-medium text-slate-900 whitespace-nowrap">
                                     <?= htmlspecialchars($slot, ENT_QUOTES, 'UTF-8') ?>
                                 </div>
-                                <div class="col-span-8 sm:col-span-9">
+                                <div class="col-span-7 sm:col-span-8">
                                     <button type="button"
                                             data-slot="<?= htmlspecialchars($slot, ENT_QUOTES, 'UTF-8') ?>"
                                             data-selected="<?= $isPicked ? '1' : '0' ?>"
                                             <?= $isBooked ? 'disabled' : 'onclick="toggleSlot(this)"' ?>
-                                            class="slot-bar flex h-11 w-full items-center justify-center gap-2 rounded-xl transition <?= $barClass ?>"
+                                            class="slot-bar flex h-10 w-full items-center justify-center gap-2 rounded-xl text-sm transition <?= $barClass ?>"
                                             title="<?= htmlspecialchars($slotTitle, ENT_QUOTES, 'UTF-8') ?>">
                                         <?php if ($isApprovedBooked): ?>
                                             <span>ไม่ว่าง </span>
@@ -677,7 +731,32 @@ $calDay = (int) ($ymdParts[2] ?? 4);
                                     </button>
                                 </div>
                             </div>
-                        <?php endforeach; ?>
+                            <?php
+                        };
+
+                        foreach ($morningSlots as $slot) {
+                            $renderSlotRow($slot);
+                        }
+                        ?>
+                    </div>
+
+                    <!-- Expandable Afternoon Slots (12:00 - 17:00) -->
+                    <div id="extra_time_slots" class="<?= $hasPickedAfternoon ? '' : 'hidden' ?> mt-2.5 space-y-2.5 border-t border-slate-100 pt-2.5">
+                        <?php
+                        foreach ($afternoonSlots as $slot) {
+                            $renderSlotRow($slot);
+                        }
+                        ?>
+                    </div>
+
+                    <div class="mt-4">
+                        <button type="button"
+                                id="toggle_extra_slots_btn"
+                                onclick="toggleExtraTimeSlots()"
+                                class="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-200 hover:text-slate-900">
+                            <span id="toggle_extra_slots_label"><?= $hasPickedAfternoon ? 'ซ่อนช่วงเวลาเพิ่มเติม (12:00 - 17:00)' : 'เพิ่มเติม (12:00 - 17:00)' ?></span>
+                            <span id="toggle_extra_slots_arrow"><?= $hasPickedAfternoon ? '⌃' : '⌄' ?></span>
+                        </button>
                     </div>
                 </div>
 
@@ -815,21 +894,41 @@ $calDay = (int) ($ymdParts[2] ?? 4);
         const isPicked = el.getAttribute('data-selected') === '1';
         if (isPicked) {
             el.setAttribute('data-selected', '0');
-            el.classList.remove('bg-[#15803d]', 'ring-4', 'ring-emerald-300', 'border-2', 'border-[#052e16]', 'shadow-md', 'text-white', 'font-semibold');
+            el.classList.remove('bg-[#15803d]', 'ring-2', 'ring-emerald-300', 'border-2', 'border-[#052e16]', 'shadow-md', 'text-white', 'font-semibold');
             el.classList.add('bg-[#7ee687]', 'hover:bg-[#65d970]');
             el.innerHTML = '';
         } else {
             el.setAttribute('data-selected', '1');
             el.classList.remove('bg-[#7ee687]', 'hover:bg-[#65d970]');
-            el.classList.add('bg-[#15803d]', 'ring-4', 'ring-emerald-300', 'border-2', 'border-[#052e16]', 'shadow-md', 'text-white', 'font-semibold');
+            el.classList.add('bg-[#15803d]', 'ring-2', 'ring-emerald-300', 'border-2', 'border-[#052e16]', 'shadow-md', 'text-white', 'font-semibold');
             el.innerHTML = '<span>เลือกเวลานี้แล้ว</span>';
         }
         syncHiddenSlotInputs();
     }
 
+    function toggleExtraTimeSlots() {
+        const extraBox = document.getElementById('extra_time_slots');
+        const label = document.getElementById('toggle_extra_slots_label');
+        const arrow = document.getElementById('toggle_extra_slots_arrow');
+        if (!extraBox) return;
+        const isHidden = extraBox.classList.toggle('hidden');
+        if (label) {
+            label.textContent = isHidden ? 'เพิ่มเติม (12:00 - 17:00)' : 'ซ่อนช่วงเวลาเพิ่มเติม (12:00 - 17:00)';
+        }
+        if (arrow) {
+            arrow.textContent = isHidden ? '⌄' : '⌃';
+        }
+    }
+
     function toggleProfileMenu() {
+        const notifMenu = document.getElementById('notif_menu');
+        if (notifMenu) {
+            notifMenu.classList.add('hidden');
+        }
         const menu = document.getElementById('profile_menu');
-        menu.classList.toggle('hidden');
+        if (menu) {
+            menu.classList.toggle('hidden');
+        }
     }
 
     document.addEventListener('click', function(event) {

@@ -367,7 +367,9 @@ if ($conn) {
                                         ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
                                         : 'bg-sky-50 text-sky-800 border-sky-200';
                                 ?>
-                                <tr class="<?= $rowBg ?> transition hover:bg-slate-100/70">
+                                <tr class="<?= $rowBg ?> cursor-pointer transition hover:bg-blue-50/70"
+                                    onclick="window.location.href='admin_room_edit.php?id=<?= (int) $rm['id'] ?>'"
+                                    title="คลิกเพื่อแก้ไขข้อมูล <?= htmlspecialchars($rm['room_name'], ENT_QUOTES, 'UTF-8') ?>">
                                     <td class="px-3 py-3.5 font-semibold text-slate-700">
                                         <?= $index + 1 ?>
                                     </td>
@@ -405,15 +407,15 @@ if ($conn) {
                                     </td>
                                     <td class="px-3 py-3.5 whitespace-nowrap">
                                         <div class="flex items-center justify-center gap-2 font-medium">
-                                            <button type="button"
-                                                    data-room='<?= htmlspecialchars(json_encode($rm, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>'
-                                                    onclick="openEditRoomModal(this)"
-                                                    class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-800 transition hover:bg-blue-50 hover:border-blue-200 hover:text-blue-700">
+                                            <a href="admin_room_edit.php?id=<?= (int) $rm['id'] ?>"
+                                               onclick="event.stopPropagation();"
+                                               class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-800 transition hover:bg-blue-50 hover:border-blue-200 hover:text-blue-700">
                                                 <span>✎</span>
                                                 <span>แก้ไข</span>
-                                            </button>
+                                            </a>
 
                                             <form method="post" action="admin_rooms.php" class="inline"
+                                                  onclick="event.stopPropagation();"
                                                   onsubmit="return confirm('ยืนยันการลบห้อง <?= htmlspecialchars(addslashes($rm['room_name']), ENT_QUOTES, 'UTF-8') ?> ?');">
                                                 <input type="hidden" name="room_action" value="delete">
                                                 <input type="hidden" name="room_id" value="<?= (int) $rm['id'] ?>">

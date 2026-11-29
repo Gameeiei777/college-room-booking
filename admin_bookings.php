@@ -8,6 +8,7 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
 
 $adminName = $_SESSION['full_name'] ?? 'ฤทธิไกร สุดหล่อ';
 $flashError = '';
+$filterBookingId = (int) ($_GET['booking_id'] ?? 0);
 
 function normalizeBookingStatusEnum(string $raw): string
 {
@@ -150,7 +151,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['booking_id'])) {
         }
 
         if ($updated) {
-            header('Location: admin_bookings.php');
+            $returnBookingId = (int) ($_POST['return_booking_id'] ?? 0);
+            $redirectUrl = $returnBookingId > 0
+                ? ('admin_bookings.php?booking_id=' . $returnBookingId)
+                : 'admin_bookings.php';
+            header('Location: ' . $redirectUrl);
             exit;
         } else {
             $flashError = 'ไม่สามารถอัปเดตสถานะการจองได้ กรุณาลองใหม่อีกครั้ง';
@@ -189,9 +194,17 @@ if ($conn && $hasBookingsTable) {
         }
     }
 
-    $sql = 'SELECT ' . implode(', ', $selectParts) . ' FROM bookings b ' . implode(' ', $joins);
+    $whereClauses = [];
     if (isset($bookingCols['status'])) {
-        $sql .= " WHERE LOWER(COALESCE(b.status, '')) NOT IN ('cancelled', 'cancel')";
+        $whereClauses[] = "LOWER(COALESCE(b.status, '')) NOT IN ('cancelled', 'cancel')";
+    }
+    if ($filterBookingId > 0) {
+        $whereClauses[] = 'b.id = ' . $filterBookingId;
+    }
+
+    $sql = 'SELECT ' . implode(', ', $selectParts) . ' FROM bookings b ' . implode(' ', $joins);
+    if (!empty($whereClauses)) {
+        $sql .= ' WHERE ' . implode(' AND ', $whereClauses);
     }
     $sql .= ' ORDER BY b.id DESC';
 
@@ -340,6 +353,24 @@ function formatShortThaiDate(string $ymd): string
             </div>
         <?php endif; ?>
 
+        <?php if ($filterBookingId > 0): ?>
+            <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-white px-6 py-4 shadow-sm">
+                <div class="text-sm sm:text-base font-medium text-[#14234c]">
+                    กำลังแสดงเฉพาะรายการจองที่เลือกจากหน้าหลัก
+                </div>
+                <div class="flex items-center gap-3">
+                    <a href="admin_dashboard.php"
+                       class="rounded-xl bg-slate-200 px-4 py-2 text-sm font-medium text-slate-800 transition hover:bg-slate-300">
+                        ← กลับหน้าหลัก
+                    </a>
+                    <a href="admin_bookings.php"
+                       class="rounded-xl bg-[#5475e8] px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-600">
+                        ดูรายการจองทั้งหมด
+                    </a>
+                </div>
+            </div>
+        <?php endif; ?>
+
         <!-- Large Bookings Table -->
         <div class="overflow-hidden rounded-2xl bg-white shadow-md border border-slate-200">
             <div class="overflow-x-auto">
@@ -391,6 +422,9 @@ function formatShortThaiDate(string $ymd): string
                                         <form method="post" action="admin_bookings.php" class="inline-flex flex-wrap items-center justify-center gap-3">
                                             <input type="hidden" name="action" value="update_status">
                                             <input type="hidden" name="booking_id" value="<?= (int) $b['id'] ?>">
+                                            <?php if ($filterBookingId > 0): ?>
+                                                <input type="hidden" name="return_booking_id" value="<?= $filterBookingId ?>">
+                                            <?php endif; ?>
                                             <select name="status_value"
                                                     class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 outline-none focus:border-blue-500">
                                                 <option value="pending" <?= $b['enum_status'] === 'pending' ? 'selected' : '' ?>>รอดำเนินการ</option>

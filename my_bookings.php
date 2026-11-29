@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/db.php';
+require __DIR__ . '/notifications_helper.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'teacher') {
     header('Location: index.php');
@@ -42,6 +43,8 @@ if ($conn) {
 if ($userName === '') {
     $userName = 'ผู้ใช้งาน';
 }
+
+$notifData = getTeacherNotifications($conn, $userEmail, $userId);
 
 function mapBookingStatus(string $raw): array
 {
@@ -396,16 +399,18 @@ function formatShortThaiDate(string $ymd): string
                 </div>
             </a>
 
-            <div class="flex items-center gap-6 sm:gap-8">
-                <nav class="hidden md:flex items-center gap-6 text-base font-medium text-[#14234c]">
+            <div class="flex items-center gap-4 sm:gap-6">
+                <nav class="hidden md:flex items-center gap-4 text-base font-medium text-[#14234c]">
                     <a href="teacher_dashboard.php" class="rounded-lg px-4 py-2 hover:bg-slate-100 hover:text-blue-700">หน้าหลัก</a>
                     <a href="my_bookings.php" class="rounded-lg bg-[#c4c4c4] px-5 py-2.5 font-semibold text-[#14234c]">ประวัติการจอง</a>
                 </nav>
 
+                <?php renderNotificationBell($notifData); ?>
+
                 <!-- Profile Dropdown -->
                 <div class="relative inline-block">
                     <button type="button" onclick="toggleProfileMenu()"
-                            class="flex w-full items-center justify-between gap-3 rounded bg-slate-100 px-4 py-2.5 text-base font-medium text-slate-900 hover:bg-slate-200">
+                            class="flex w-full items-center justify-between gap-3 rounded-xl bg-slate-100 px-4 py-2.5 text-base font-medium text-slate-900 hover:bg-slate-200">
                         <span class="flex items-center gap-2.5">
                             <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-800 text-sm text-white">👤</span>
                             <span><?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?></span>
@@ -564,8 +569,14 @@ function formatShortThaiDate(string $ymd): string
 
     <script>
     function toggleProfileMenu() {
+        const notifMenu = document.getElementById('notif_menu');
+        if (notifMenu) {
+            notifMenu.classList.add('hidden');
+        }
         const menu = document.getElementById('profile_menu');
-        menu.classList.toggle('hidden');
+        if (menu) {
+            menu.classList.toggle('hidden');
+        }
     }
 
     document.addEventListener('click', function(event) {
