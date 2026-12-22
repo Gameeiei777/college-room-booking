@@ -561,33 +561,14 @@ $calDay = (int) ($ymdParts[2] ?? 4);
             </a>
 
             <div class="flex items-center gap-4 sm:gap-6">
-                <nav class="hidden md:flex items-center gap-4 text-base font-medium text-[#14234c]">
-                    <a href="teacher_dashboard.php" class="rounded-lg px-4 py-2 hover:bg-slate-100 hover:text-blue-700">หน้าหลัก</a>
-                    <a href="my_bookings.php" class="rounded-lg px-4 py-2 hover:bg-slate-100 hover:text-blue-700">ประวัติการจอง</a>
+                <nav class="hidden md:flex items-center gap-4 text-lg font-semibold text-[#14234c]">
+                    <a href="teacher_dashboard.php" class="rounded-xl px-5 py-3 hover:bg-slate-100 hover:text-blue-700 transition">หน้าหลัก</a>
+                    <a href="my_bookings.php" class="rounded-xl px-5 py-3 hover:bg-slate-100 hover:text-blue-700 transition">ประวัติการจอง</a>
                 </nav>
 
                 <?php renderNotificationBell($notifData); ?>
 
-                <!-- Profile Dropdown -->
-                <div class="relative inline-block">
-                    <button type="button" onclick="toggleProfileMenu()"
-                            class="flex w-full items-center justify-between gap-3 rounded-xl bg-slate-100 px-4 py-2.5 text-base font-medium text-slate-900 hover:bg-slate-200">
-                        <span class="flex items-center gap-2.5">
-                            <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-800 text-sm text-white">👤</span>
-                            <span><?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?></span>
-                        </span>
-                        <span id="profile_arrow">⌄</span>
-                    </button>
-
-                    <div id="profile_menu" class="hidden absolute left-0 right-0 z-30 w-full shadow-md">
-                        <a href="profile.php" class="block w-full bg-slate-200 px-4 py-3 text-center text-sm font-medium text-slate-900 hover:bg-slate-300">
-                            ข้อมูลส่วนตัว
-                        </a>
-                        <a href="logout.php" class="block w-full bg-[#e05252] px-4 py-3 text-center text-sm font-medium text-white hover:bg-red-600">
-                            ออกจากระบบ
-                        </a>
-                    </div>
-                </div>
+                <?php renderProfileDropdown($userName); ?>
             </div>
         </div>
     </header>
@@ -919,25 +900,6 @@ $calDay = (int) ($ymdParts[2] ?? 4);
             arrow.textContent = isHidden ? '⌄' : '⌃';
         }
     }
-
-    function toggleProfileMenu() {
-        const notifMenu = document.getElementById('notif_menu');
-        if (notifMenu) {
-            notifMenu.classList.add('hidden');
-        }
-        const menu = document.getElementById('profile_menu');
-        if (menu) {
-            menu.classList.toggle('hidden');
-        }
-    }
-
-    document.addEventListener('click', function(event) {
-        const menu = document.getElementById('profile_menu');
-        const btn = event.target.closest('button[onclick="toggleProfileMenu()"]');
-        if (!btn && menu && !menu.contains(event.target)) {
-            menu.classList.add('hidden');
-        }
-    });
 
     renderCalendar();
     </script>

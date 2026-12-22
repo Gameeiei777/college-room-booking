@@ -1,12 +1,14 @@
 <?php
 require __DIR__ . '/db.php';
+require __DIR__ . '/notifications_helper.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
     header('Location: index.php');
     exit;
 }
 
-$adminName = $_SESSION['full_name'] ?? 'ฤทธิไกร อ่ำเกิด';
+$adminName = $_SESSION['full_name'] ?? 'ผู้ดูแลระบบ';
+$adminNotifData = getAdminNotifications($conn);
 $todayYmd = date('Y-m-d');
 $flashError = '';
 
@@ -83,7 +85,6 @@ if ($conn) {
         }
     }
 
-    // 1. นับจำนวนห้องทั้งหมดและเก็บแผนที่ชื่อห้อง -> id
     $rCheck = $conn->query("SHOW TABLES LIKE 'rooms'");
     if ($rCheck && $rCheck->num_rows > 0) {
         $rListRes = $conn->query('SELECT id, room_name FROM rooms');
@@ -98,7 +99,7 @@ if ($conn) {
         }
     }
 
-    // 2. นับสถิติการจองและดึงรายการล่าสุด
+
     $bCheck = $conn->query("SHOW TABLES LIKE 'bookings'");
     if ($bCheck && $bCheck->num_rows > 0) {
         $cols = [];
@@ -193,7 +194,6 @@ if ($conn) {
     }
 }
 
-// ข้อมูลตัวอย่างกรณีฐานข้อมูลยังไม่มีรายการ
 if ($totalRooms === 0) {
     $totalRooms = 3;
 }
@@ -219,7 +219,7 @@ function formatShortThaiDate(string $ymd): string
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>หน้าหลักผู้ดูแลระบบ | ระบบจองห้องประชุมและห้องคอมพิวเตอร์</title>
+    <title>หน้าหลักผู้ดูแลระบบ ระบบจองห้องประชุมและห้องคอมพิวเตอร์</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -247,33 +247,16 @@ function formatShortThaiDate(string $ymd): string
                 </div>
             </a>
 
-            <div class="flex items-center gap-6 sm:gap-8">
-                <nav class="hidden md:flex items-center gap-3 text-base font-medium text-[#14234c]">
-                    <a href="admin_dashboard.php" class="rounded-lg bg-[#c4c4c4] px-5 py-2.5 font-semibold text-[#14234c]">หน้าหลัก</a>
-                    <a href="admin_bookings.php" class="rounded-lg px-4 py-2 hover:bg-slate-100 hover:text-blue-700">จัดการการจอง</a>
-                    <a href="admin_rooms.php" class="rounded-lg px-4 py-2 hover:bg-slate-100 hover:text-blue-700">จัดการห้อง</a>
+            <div class="flex items-center gap-4 sm:gap-6">
+                <nav class="hidden md:flex items-center gap-3 text-lg font-semibold text-[#14234c]">
+                    <a href="admin_dashboard.php" class="rounded-xl bg-[#c4c4c4] px-6 py-3 font-semibold text-[#14234c]">หน้าหลัก</a>
+                    <a href="admin_bookings.php" class="rounded-xl px-5 py-3 hover:bg-slate-100 hover:text-blue-700 transition">จัดการการจอง</a>
+                    <a href="admin_rooms.php" class="rounded-xl px-5 py-3 hover:bg-slate-100 hover:text-blue-700 transition">จัดการห้อง</a>
                 </nav>
 
-                <!-- Profile Dropdown -->
-                <div class="relative inline-block">
-                    <button type="button" onclick="toggleProfileMenu()"
-                            class="flex w-full items-center justify-between gap-3 rounded bg-slate-100 px-4 py-2.5 text-base font-medium text-slate-900 hover:bg-slate-200">
-                        <span class="flex items-center gap-2.5">
-                            <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-800 text-sm text-white">👤</span>
-                            <span><?= htmlspecialchars($adminName, ENT_QUOTES, 'UTF-8') ?></span>
-                        </span>
-                        <span id="profile_arrow">⌄</span>
-                    </button>
+                <?php renderAdminNotificationBell($adminNotifData); ?>
 
-                    <div id="profile_menu" class="hidden absolute left-0 right-0 z-30 w-full shadow-md">
-                        <a href="profile.php" class="block w-full bg-slate-200 px-4 py-3 text-center text-sm font-medium text-slate-900 hover:bg-slate-300">
-                            ข้อมูลส่วนตัว
-                        </a>
-                        <a href="logout.php" class="block w-full bg-[#e05252] px-4 py-3 text-center text-sm font-medium text-white hover:bg-red-600">
-                            ออกจากระบบ
-                        </a>
-                    </div>
-                </div>
+                <?php renderProfileDropdown($adminName); ?>
             </div>
         </div>
     </header>
@@ -283,11 +266,9 @@ function formatShortThaiDate(string $ymd): string
         <div class="mx-auto flex max-w-7xl items-center justify-between px-6 sm:px-8">
             <div class="flex items-center gap-3.5">
                 <span class="text-2xl">🛡️</span>
-                <h1 class="text-xl font-semibold sm:text-2xl">หน้าหลักผู้ดูแลระบบ (Admin Dashboard)</h1>
+                <h1 class="text-xl font-semibold sm:text-2xl">หน้าหลักของผู้ดูแลระบบ</h1>
             </div>
-            <div class="hidden sm:block text-sm text-slate-300">
-                ภาพรวมการจองห้องประชุมและห้องคอมพิวเตอร์
-            </div>
+           
         </div>
     </section>
 
@@ -306,7 +287,7 @@ function formatShortThaiDate(string $ymd): string
 
             <div class="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
                 <div class="flex items-center justify-between">
-                    <span class="text-sm font-medium text-slate-500">อนุมัติ / เสร็จสิ้น</span>
+                    <span class="text-sm font-medium text-slate-500">อนุมัติเสร็จสิ้น</span>
                     <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-lg text-emerald-700">✓</span>
                 </div>
                 <div class="mt-4 text-3xl font-bold text-emerald-600"><?= $approvedCount ?> <span class="text-base font-normal text-slate-500">รายการ</span></div>
@@ -335,7 +316,7 @@ function formatShortThaiDate(string $ymd): string
                class="group flex items-center justify-between rounded-2xl bg-[#3b6fc7] p-7 text-white shadow-sm transition hover:bg-[#2f5eb0]">
                 <div>
                     <div class="text-xl font-semibold">จัดการการจองห้อง</div>
-                    <p class="mt-1 text-sm text-blue-100">ตรวจสอบคำขอจองห้อง อนุมัติ ปฏิเสธ และกรองข้อมูลตามวันที่หรือผู้จอง</p>
+                    <p class="mt-1 text-sm text-blue-100">ตรวจสอบคำขอจองห้อง</p>
                 </div>
                 <span class="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 text-2xl transition group-hover:translate-x-1">→</span>
             </a>
@@ -344,40 +325,40 @@ function formatShortThaiDate(string $ymd): string
                class="group flex items-center justify-between rounded-2xl bg-[#14234c] p-7 text-white shadow-sm transition hover:bg-[#1d326b]">
                 <div>
                     <div class="text-xl font-semibold">จัดการห้องประชุมและห้องคอมพิวเตอร์</div>
-                    <p class="mt-1 text-sm text-slate-300">เพิ่มห้องใหม่ แก้ไขรูปห้อง อาคาร ความจุ และรายละเอียดอุปกรณ์ประจำห้อง</p>
+                    <p class="mt-1 text-sm text-slate-300">เพิ่มห้องใหม่และแก้ไขรายละเอียดข้อมูลห้อง</p>
                 </div>
                 <span class="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 text-2xl transition group-hover:translate-x-1">→</span>
             </a>
         </div>
 
         <!-- 3. Recent Bookings Table -->
-        <div class="mt-8 rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
-            <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <div class="mt-8 rounded-3xl border border-slate-200 bg-white p-7 sm:p-8 shadow-md">
+            <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
                 <div>
-                    <h2 class="text-xl font-bold text-[#14234c]">รายการจองล่าสุด</h2>
-                    <p class="text-sm text-slate-500">แสดงรายการจองล่าสุด 5 รายการในระบบ</p>
+                    <h2 class="text-2xl font-bold text-[#14234c]">รายการจองล่าสุด</h2>
+                    <p class="mt-1 text-base text-slate-500">แสดงรายการจองล่าสุด 5 รายการในระบบ</p>
                 </div>
                 <a href="admin_bookings.php"
-                   class="rounded-xl bg-[#5475e8] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue-600">
+                   class="rounded-xl bg-[#5475e8] px-6 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-blue-600">
                     ดูรายการทั้งหมด
                 </a>
             </div>
 
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[720px] border-collapse text-center">
+                <table class="w-full min-w-[780px] border-collapse text-center">
                     <thead>
-                        <tr class="bg-[#14234c] text-sm font-semibold text-white">
-                            <th class="rounded-tl-xl px-4 py-3.5">ผู้ขอจอง</th>
-                            <th class="px-4 py-3.5">วันที่ - เวลา</th>
-                            <th class="px-4 py-3.5">ห้อง</th>
-                            <th class="px-4 py-3.5">หัวข้อการจอง</th>
-                            <th class="rounded-tr-xl px-4 py-3.5">สถานะ</th>
+                        <tr class="bg-[#14234c] text-base sm:text-lg font-semibold text-white">
+                            <th class="rounded-tl-xl px-5 py-4.5">ผู้ขอจอง</th>
+                            <th class="px-5 py-4.5">วันที่ - เวลา</th>
+                            <th class="px-5 py-4.5">ห้อง</th>
+                            <th class="px-5 py-4.5">หัวข้อการจอง</th>
+                            <th class="rounded-tr-xl px-5 py-4.5">สถานะ</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100 text-sm">
+                    <tbody class="divide-y divide-slate-100 text-base sm:text-lg">
                         <?php if (empty($recentBookings)): ?>
                             <tr>
-                                <td colspan="5" class="py-10 text-slate-500">
+                                <td colspan="5" class="py-12 text-lg text-slate-500">
                                     ยังไม่มีรายการจองในระบบ
                                 </td>
                             </tr>
@@ -403,20 +384,20 @@ function formatShortThaiDate(string $ymd): string
                                     data-booking='<?= htmlspecialchars((string) $rowJson, ENT_QUOTES, 'UTF-8') ?>'
                                     onclick="openApprovalModal(this)"
                                     title="คลิกเพื่ออนุมัติ / เปลี่ยนสถานะรายการจองนี้ (<?= htmlspecialchars($item['room'], ENT_QUOTES, 'UTF-8') ?>)">
-                                    <td class="px-4 py-3.5 font-medium text-slate-900">
+                                    <td class="px-5 py-4.5 font-medium text-slate-900">
                                         <?= htmlspecialchars($item['booker'], ENT_QUOTES, 'UTF-8') ?>
                                     </td>
-                                    <td class="px-4 py-3.5 text-slate-800">
+                                    <td class="px-5 py-4.5 text-slate-800">
                                         <?= htmlspecialchars($item['datetime'], ENT_QUOTES, 'UTF-8') ?>
                                     </td>
-                                    <td class="px-4 py-3.5 font-medium text-slate-900">
+                                    <td class="px-5 py-4.5 font-semibold text-slate-900">
                                         <?= htmlspecialchars($item['room'], ENT_QUOTES, 'UTF-8') ?>
                                     </td>
-                                    <td class="px-4 py-3.5 text-slate-700">
+                                    <td class="px-5 py-4.5 text-slate-700">
                                         <?= htmlspecialchars($item['topic'], ENT_QUOTES, 'UTF-8') ?>
                                     </td>
-                                    <td class="px-4 py-3.5">
-                                        <span class="inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold <?= $badgeClass ?>">
+                                    <td class="px-5 py-4.5">
+                                        <span class="inline-flex items-center rounded-full px-4 py-1.5 text-sm sm:text-base font-semibold <?= $badgeClass ?>">
                                             <?= htmlspecialchars($item['status_label'], ENT_QUOTES, 'UTF-8') ?>
                                         </span>
                                     </td>
@@ -564,19 +545,6 @@ function formatShortThaiDate(string $ymd): string
     document.addEventListener('keydown', function(event) {
         if (event.key === 'Escape') {
             closeApprovalModal();
-        }
-    });
-
-    function toggleProfileMenu() {
-        const menu = document.getElementById('profile_menu');
-        menu.classList.toggle('hidden');
-    }
-
-    document.addEventListener('click', function(event) {
-        const menu = document.getElementById('profile_menu');
-        const btn = event.target.closest('button[onclick="toggleProfileMenu()"]');
-        if (!btn && menu && !menu.contains(event.target)) {
-            menu.classList.add('hidden');
         }
     });
     </script>

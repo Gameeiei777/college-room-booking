@@ -1,12 +1,14 @@
 <?php
 require __DIR__ . '/db.php';
+require __DIR__ . '/notifications_helper.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
     header('Location: index.php');
     exit;
 }
 
-$adminName = $_SESSION['full_name'] ?? 'ฤทธิไกร สุดหล่อ';
+$adminName = $_SESSION['full_name'] ?? 'ผู้ดูแลระบบ';
+$adminNotifData = getAdminNotifications($conn);
 $flashError = '';
 
 $uploadDir = __DIR__ . '/uploads/rooms';
@@ -279,33 +281,16 @@ if ($conn) {
                 </div>
             </a>
 
-            <div class="flex items-center gap-6 sm:gap-8">
-                <nav class="hidden md:flex items-center gap-3 text-base font-medium text-[#14234c]">
-                    <a href="admin_dashboard.php" class="rounded-lg px-4 py-2 hover:bg-slate-100 hover:text-blue-700">หน้าหลัก</a>
-                    <a href="admin_bookings.php" class="rounded-lg px-4 py-2 hover:bg-slate-100 hover:text-blue-700">จัดการการจอง</a>
-                    <a href="admin_rooms.php" class="rounded-lg bg-[#c4c4c4] px-5 py-2.5 font-semibold text-[#14234c]">จัดการห้อง</a>
+            <div class="flex items-center gap-4 sm:gap-6">
+                <nav class="hidden md:flex items-center gap-3 text-lg font-semibold text-[#14234c]">
+                    <a href="admin_dashboard.php" class="rounded-xl px-5 py-3 hover:bg-slate-100 hover:text-blue-700 transition">หน้าหลัก</a>
+                    <a href="admin_bookings.php" class="rounded-xl px-5 py-3 hover:bg-slate-100 hover:text-blue-700 transition">จัดการการจอง</a>
+                    <a href="admin_rooms.php" class="rounded-xl bg-[#c4c4c4] px-6 py-3 font-semibold text-[#14234c]">จัดการห้อง</a>
                 </nav>
 
-                <!-- Profile Dropdown -->
-                <div class="relative inline-block">
-                    <button type="button" onclick="toggleProfileMenu()"
-                            class="flex w-full items-center justify-between gap-3 rounded bg-slate-100 px-4 py-2.5 text-base font-medium text-slate-900 hover:bg-slate-200">
-                        <span class="flex items-center gap-2.5">
-                            <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-800 text-sm text-white">👤</span>
-                            <span><?= htmlspecialchars($adminName, ENT_QUOTES, 'UTF-8') ?></span>
-                        </span>
-                        <span id="profile_arrow">⌄</span>
-                    </button>
+                <?php renderAdminNotificationBell($adminNotifData); ?>
 
-                    <div id="profile_menu" class="hidden absolute left-0 right-0 z-30 w-full shadow-md">
-                        <a href="profile.php" class="block w-full bg-slate-200 px-4 py-3 text-center text-sm font-medium text-slate-900 hover:bg-slate-300">
-                            ข้อมูลส่วนตัว
-                        </a>
-                        <a href="logout.php" class="block w-full bg-[#e05252] px-4 py-3 text-center text-sm font-medium text-white hover:bg-red-600">
-                            ออกจากระบบ
-                        </a>
-                    </div>
-                </div>
+                <?php renderProfileDropdown($adminName); ?>
             </div>
         </div>
     </header>
@@ -546,19 +531,6 @@ if ($conn) {
     </footer>
 
     <script>
-    function toggleProfileMenu() {
-        const menu = document.getElementById('profile_menu');
-        menu.classList.toggle('hidden');
-    }
-
-    document.addEventListener('click', function(event) {
-        const menu = document.getElementById('profile_menu');
-        const btn = event.target.closest('button[onclick="toggleProfileMenu()"]');
-        if (!btn && menu && !menu.contains(event.target)) {
-            menu.classList.add('hidden');
-        }
-    });
-
     function openAddRoomModal() {
         document.getElementById('roomModalTitle').textContent = 'เพิ่มห้องใหม่';
         document.getElementById('room_action').value = 'add';

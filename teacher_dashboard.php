@@ -191,8 +191,8 @@ if ($conn) {
                 </div>
             </a>
 
-            <div class="flex items-center gap-4 sm:gap-6">
-                <nav class="hidden md:flex items-center gap-4 text-base font-medium text-[#14234c]">
+            <div class="flex items-center gap-6 sm:gap-8">
+                <nav class="hidden md:flex items-center gap-6 text-base font-medium text-[#14234c]">
                     <a href="teacher_dashboard.php" class="rounded-lg bg-[#c4c4c4] px-5 py-2.5 font-semibold text-[#14234c]">หน้าหลัก</a>
                     <?php if ($isLoggedIn): ?>
                         <a href="my_bookings.php" class="rounded-lg px-4 py-2 hover:bg-slate-100 hover:text-blue-700">ประวัติการจอง</a>

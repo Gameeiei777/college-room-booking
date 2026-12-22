@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/db.php';
+require __DIR__ . '/notifications_helper.php';
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
     header('Location: index.php');
@@ -7,6 +8,7 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
 }
 
 $adminName = $_SESSION['full_name'] ?? 'ผู้ดูแลระบบ';
+$adminNotifData = getAdminNotifications($conn);
 $roomId = (int) ($_GET['id'] ?? $_GET['room_id'] ?? $_POST['room_id'] ?? 0);
 $roomNameParam = trim((string) ($_GET['room_name'] ?? ''));
 $flashError = '';
@@ -230,33 +232,16 @@ if ($room) {
                 </div>
             </a>
 
-            <div class="flex items-center gap-6 sm:gap-8">
-                <nav class="hidden md:flex items-center gap-3 text-base font-medium text-[#14234c]">
-                    <a href="admin_dashboard.php" class="rounded-lg px-4 py-2 hover:bg-slate-100 hover:text-blue-700">หน้าหลัก</a>
-                    <a href="admin_bookings.php" class="rounded-lg px-4 py-2 hover:bg-slate-100 hover:text-blue-700">จัดการการจอง</a>
-                    <a href="admin_rooms.php" class="rounded-lg bg-[#c4c4c4] px-5 py-2.5 font-semibold text-[#14234c]">จัดการห้อง</a>
+            <div class="flex items-center gap-4 sm:gap-6">
+                <nav class="hidden md:flex items-center gap-3 text-lg font-semibold text-[#14234c]">
+                    <a href="admin_dashboard.php" class="rounded-xl px-5 py-3 hover:bg-slate-100 hover:text-blue-700 transition">หน้าหลัก</a>
+                    <a href="admin_bookings.php" class="rounded-xl px-5 py-3 hover:bg-slate-100 hover:text-blue-700 transition">จัดการการจอง</a>
+                    <a href="admin_rooms.php" class="rounded-xl bg-[#c4c4c4] px-6 py-3 font-semibold text-[#14234c]">จัดการห้อง</a>
                 </nav>
 
-                <!-- Profile Dropdown -->
-                <div class="relative inline-block">
-                    <button type="button" onclick="toggleProfileMenu()"
-                            class="flex w-full items-center justify-between gap-3 rounded-xl bg-slate-100 px-4 py-2.5 text-base font-medium text-slate-900 hover:bg-slate-200">
-                        <span class="flex items-center gap-2.5">
-                            <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-800 text-sm text-white">👤</span>
-                            <span><?= htmlspecialchars($adminName, ENT_QUOTES, 'UTF-8') ?></span>
-                        </span>
-                        <span id="profile_arrow">⌄</span>
-                    </button>
+                <?php renderAdminNotificationBell($adminNotifData); ?>
 
-                    <div id="profile_menu" class="hidden absolute left-0 right-0 z-30 w-full shadow-md">
-                        <a href="profile.php" class="block w-full bg-slate-200 px-4 py-3 text-center text-sm font-medium text-slate-900 hover:bg-slate-300">
-                            ข้อมูลส่วนตัว
-                        </a>
-                        <a href="logout.php" class="block w-full bg-[#e05252] px-4 py-3 text-center text-sm font-medium text-white hover:bg-red-600">
-                            ออกจากระบบ
-                        </a>
-                    </div>
-                </div>
+                <?php renderProfileDropdown($adminName); ?>
             </div>
         </div>
     </header>
@@ -280,31 +265,31 @@ if ($room) {
     </section>
 
     <!-- Main Content -->
-    <main class="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:px-8">
+    <main class="mx-auto w-full max-w-7xl flex-1 px-6 py-10 sm:px-8">
 
         <?php if ($justSaved): ?>
-            <div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-800 shadow-sm">
+            <div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50 px-6 py-4 text-base font-semibold text-emerald-800 shadow-sm">
                 <div class="flex items-center gap-2.5">
                     <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-200 text-emerald-800">✓</span>
                     <span>บันทึกการแก้ไขข้อมูลห้องเรียบร้อยแล้ว</span>
                 </div>
-                <a href="admin_rooms.php" class="rounded-lg bg-emerald-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">
+                <a href="admin_rooms.php" class="rounded-xl bg-emerald-700 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-800">
                     กลับหน้ารายการห้อง
                 </a>
             </div>
         <?php endif; ?>
 
         <?php if ($flashError !== ''): ?>
-            <div class="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-5 py-3.5 text-sm font-medium text-rose-800">
+            <div class="mb-6 rounded-2xl border border-rose-200 bg-rose-50 px-6 py-4 text-base font-medium text-rose-800">
                 ✕ <?= htmlspecialchars($flashError, ENT_QUOTES, 'UTF-8') ?>
             </div>
         <?php endif; ?>
 
         <?php if (!$room): ?>
             <div class="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-sm">
-                <p class="text-lg text-slate-600">ไม่พบข้อมูลห้องที่ต้องการแก้ไข</p>
+                <p class="text-xl text-slate-600">ไม่พบข้อมูลห้องที่ต้องการแก้ไข</p>
                 <a href="admin_rooms.php"
-                   class="mt-5 inline-flex rounded-xl bg-[#182959] px-6 py-2.5 text-sm font-medium text-white hover:bg-blue-900">
+                   class="mt-5 inline-flex rounded-xl bg-[#182959] px-7 py-3 text-base font-medium text-white hover:bg-blue-900">
                     กลับไปหน้าจัดการห้อง
                 </a>
             </div>
@@ -316,8 +301,8 @@ if ($room) {
 
                     <div class="grid grid-cols-1 lg:grid-cols-12">
                         <!-- Left: Room Image Preview -->
-                        <div class="lg:col-span-5 bg-slate-100 p-6 sm:p-8 flex flex-col items-center justify-center border-b lg:border-b-0 lg:border-r border-slate-200">
-                            <div class="w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm aspect-[4/3] flex items-center justify-center">
+                        <div class="lg:col-span-5 bg-slate-100 p-7 sm:p-9 flex flex-col items-center justify-center border-b lg:border-b-0 lg:border-r border-slate-200">
+                            <div class="w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm aspect-[4/3] min-h-[260px] flex items-center justify-center">
                                 <?php if ($imgSrc !== ''): ?>
                                     <img id="preview_img"
                                          src="<?= htmlspecialchars($imgSrc, ENT_QUOTES, 'UTF-8') ?>"
@@ -325,74 +310,74 @@ if ($room) {
                                          class="h-full w-full object-cover">
                                 <?php else: ?>
                                     <img id="preview_img" src="" alt="" class="hidden h-full w-full object-cover">
-                                    <div id="preview_placeholder" class="flex flex-col items-center justify-center gap-1 text-slate-400">
-                                        <span class="text-3xl">🖼️</span>
-                                        <span class="text-sm">ไม่มีรูปภาพห้อง</span>
+                                    <div id="preview_placeholder" class="flex flex-col items-center justify-center gap-1.5 text-slate-400">
+                                        <span class="text-4xl">🖼️</span>
+                                        <span class="text-base">ไม่มีรูปภาพห้อง</span>
                                     </div>
                                 <?php endif; ?>
                             </div>
 
-                            <div class="mt-5 w-full space-y-3">
+                            <div class="mt-6 w-full space-y-4">
                                 <div>
-                                    <label for="room_image_file" class="mb-1.5 block text-sm font-medium text-slate-800">อัปโหลดรูปห้องใหม่</label>
+                                    <label for="room_image_file" class="mb-2 block text-base font-semibold text-slate-800">อัปโหลดรูปห้องใหม่</label>
                                     <input id="room_image_file" name="room_image_file" type="file" accept="image/*"
                                            onchange="previewSelectedImage(this)"
-                                           class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800">
+                                           class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm sm:text-base text-slate-800">
                                 </div>
                                 <div>
-                                    <label for="room_image_text" class="mb-1.5 block text-sm font-medium text-slate-800">หรือระบุชื่อไฟล์ / URL รูป</label>
+                                    <label for="room_image_text" class="mb-2 block text-base font-semibold text-slate-800">หรือระบุชื่อไฟล์ / URL รูป</label>
                                     <input id="room_image_text" name="room_image_text" type="text"
                                            value="<?= htmlspecialchars((string) $room['room_image'], ENT_QUOTES, 'UTF-8') ?>"
                                            placeholder="เช่น uploads/rooms/room1.jpg"
-                                           class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500">
+                                           class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3.5 text-base text-slate-900 outline-none focus:border-blue-500">
                                 </div>
                             </div>
                         </div>
 
                         <!-- Right: Room Detail Fields -->
-                        <div class="lg:col-span-7 p-6 sm:p-8 space-y-5">
-                            <div class="border-b border-slate-200 pb-4">
-                                <h2 class="text-xl font-bold text-[#14234c]">รายละเอียดเฉพาะ<?= htmlspecialchars($room['room_name'], ENT_QUOTES, 'UTF-8') ?></h2>
-                                <p class="mt-0.5 text-xs text-slate-500">แก้ไขข้อมูลและรายละเอียดอุปกรณ์ของห้องนี้ แล้วกดบันทึกข้อมูล</p>
+                        <div class="lg:col-span-7 p-7 sm:p-10 space-y-6">
+                            <div class="border-b border-slate-200 pb-5">
+                                <h2 class="text-2xl sm:text-3xl font-bold text-[#14234c]">รายละเอียดเฉพาะ<?= htmlspecialchars($room['room_name'], ENT_QUOTES, 'UTF-8') ?></h2>
+                                <p class="mt-1 text-base text-slate-500">แก้ไขข้อมูลและรายละเอียดอุปกรณ์ของห้องนี้ แล้วกดบันทึกข้อมูล</p>
                             </div>
 
-                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
                                 <div>
-                                    <label for="room_type" class="mb-1.5 block text-sm font-medium text-slate-800">ประเภทห้อง</label>
+                                    <label for="room_type" class="mb-2 block text-base font-semibold text-slate-800">ประเภทห้อง</label>
                                     <select id="room_type" name="room_type" required
-                                            class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-blue-500">
+                                            class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3.5 text-base font-medium text-slate-900 outline-none focus:border-blue-500">
                                         <option value="ห้องประชุม" <?= $room['room_type'] === 'ห้องประชุม' ? 'selected' : '' ?>>ห้องประชุม</option>
                                         <option value="ห้องคอมพิวเตอร์" <?= $room['room_type'] === 'ห้องคอมพิวเตอร์' ? 'selected' : '' ?>>ห้องคอมพิวเตอร์</option>
                                     </select>
                                 </div>
 
                                 <div>
-                                    <label for="room_name" class="mb-1.5 block text-sm font-medium text-slate-800">ชื่อห้องประชุม / ห้องคอมพิวเตอร์</label>
+                                    <label for="room_name" class="mb-2 block text-base font-semibold text-slate-800">ชื่อห้องประชุม / ห้องคอมพิวเตอร์</label>
                                     <input id="room_name" name="room_name" type="text" required
                                            value="<?= htmlspecialchars((string) $room['room_name'], ENT_QUOTES, 'UTF-8') ?>"
-                                           class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500">
+                                           class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3.5 text-base font-medium text-slate-900 outline-none focus:border-blue-500">
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                                <div>
-                                    <label for="building_name" class="mb-1.5 block text-sm font-medium text-slate-800">ชื่ออาคาร</label>
+                            <div class="grid grid-cols-1 gap-5 sm:grid-cols-12">
+                                <div class="sm:col-span-4">
+                                    <label for="building_name" class="mb-2 block text-base font-semibold text-slate-800">ชื่ออาคาร</label>
                                     <input id="building_name" name="building_name" type="text" required
                                            value="<?= htmlspecialchars((string) $room['building_name'], ENT_QUOTES, 'UTF-8') ?>"
-                                           class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500">
+                                           class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3.5 text-base font-medium text-slate-900 outline-none focus:border-blue-500">
                                 </div>
 
-                                <div>
-                                    <label for="capacity" class="mb-1.5 block text-sm font-medium text-slate-800">ความจุ (คน)</label>
+                                <div class="sm:col-span-3">
+                                    <label for="capacity" class="mb-2 block text-base font-semibold text-slate-800">ความจุ (คน)</label>
                                     <input id="capacity" name="capacity" type="number" min="1" required
                                            value="<?= (int) $room['capacity'] ?>"
-                                           class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500">
+                                           class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3.5 text-base font-medium text-slate-900 outline-none focus:border-blue-500">
                                 </div>
 
-                                <div>
-                                    <label for="status" class="mb-1.5 block text-sm font-medium text-slate-800">สถานะห้อง</label>
+                                <div class="sm:col-span-5">
+                                    <label for="status" class="mb-2 block text-base font-semibold text-slate-800">สถานะห้อง</label>
                                     <select id="status" name="status"
-                                            class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500">
+                                            class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3.5 text-base font-medium text-slate-900 outline-none focus:border-blue-500">
                                         <option value="available" <?= $room['status'] === 'available' ? 'selected' : '' ?>>เปิดใช้งาน (available)</option>
                                         <option value="maintenance" <?= $room['status'] !== 'available' ? 'selected' : '' ?>>ปิดปรับปรุง (maintenance)</option>
                                     </select>
@@ -400,19 +385,19 @@ if ($room) {
                             </div>
 
                             <div>
-                                <label for="details" class="mb-1.5 block text-sm font-medium text-slate-800">รายละเอียดห้อง / อุปกรณ์</label>
+                                <label for="details" class="mb-2 block text-base font-semibold text-slate-800">รายละเอียดห้อง / อุปกรณ์</label>
                                 <textarea id="details" name="details" rows="5"
                                           placeholder="ระบุรายละเอียดห้อง หรืออุปกรณ์ภายในห้อง"
-                                          class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500"><?= htmlspecialchars((string) $room['details'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                                          class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3.5 text-base text-slate-900 outline-none focus:border-blue-500"><?= htmlspecialchars((string) $room['details'], ENT_QUOTES, 'UTF-8') ?></textarea>
                             </div>
 
-                            <div class="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                            <div class="flex flex-wrap items-center justify-end gap-3.5 pt-4 border-t border-slate-100">
                                 <a href="admin_rooms.php"
-                                   class="rounded-xl bg-slate-200 px-6 py-2.5 text-sm font-medium text-slate-800 transition hover:bg-slate-300">
+                                   class="rounded-xl bg-slate-200 px-7 py-3 text-base font-semibold text-slate-800 transition hover:bg-slate-300">
                                     ยกเลิก / ย้อนกลับ
                                 </a>
                                 <button type="submit"
-                                        class="rounded-xl bg-[#5475e8] px-7 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-600">
+                                        class="rounded-xl bg-[#5475e8] px-8 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-blue-600">
                                     บันทึกข้อมูลห้อง
                                 </button>
                             </div>
@@ -455,19 +440,6 @@ if ($room) {
             reader.readAsDataURL(input.files[0]);
         }
     }
-
-    function toggleProfileMenu() {
-        const menu = document.getElementById('profile_menu');
-        menu.classList.toggle('hidden');
-    }
-
-    document.addEventListener('click', function(event) {
-        const menu = document.getElementById('profile_menu');
-        const btn = event.target.closest('button[onclick="toggleProfileMenu()"]');
-        if (!btn && menu && !menu.contains(event.target)) {
-            menu.classList.add('hidden');
-        }
-    });
     </script>
 
 </body>

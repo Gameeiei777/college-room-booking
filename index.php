@@ -74,15 +74,41 @@ try {
             font-family: 'Prompt', sans-serif;
         }
 
-        .google-login-box iframe {
-            transform: scale(1.08);
+        .google-pill-wrap {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 80px;
+            width: 100%;
+            overflow: visible;
+        }
+
+        .google-pill-wrap .g_id_signin {
+            display: flex;
+            justify-content: center;
+        }
+
+        .google-pill-wrap iframe {
+            transform: scale(1.42);
             transform-origin: center center;
+        }
+
+        @media (max-width: 640px) {
+            .google-pill-wrap iframe {
+                transform: scale(1.08);
+            }
+        }
+
+        @media (max-width: 400px) {
+            .google-pill-wrap iframe {
+                transform: scale(0.9);
+            }
         }
 
         @keyframes fadeSlideUp {
             from {
                 opacity: 0;
-                transform: translateY(14px);
+                transform: translateY(16px);
             }
             to {
                 opacity: 1;
@@ -96,15 +122,21 @@ try {
     </style>
 </head>
 
-<body class="min-h-screen bg-gradient-to-br from-slate-100 via-[#eef2f9] to-slate-200 text-slate-900 flex flex-col">
+<body class="relative min-h-screen overflow-x-hidden bg-gradient-to-br from-[#e9eff8] via-[#f6f8fc] to-[#dde6f5] text-slate-900 flex flex-col">
+
+    <!-- Subtle Decorative Background Glow -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden">
+        <div class="absolute -left-24 -top-24 h-96 w-96 rounded-full bg-blue-300/25 blur-3xl"></div>
+        <div class="absolute -right-24 bottom-0 h-[28rem] w-[28rem] rounded-full bg-indigo-300/25 blur-3xl"></div>
+    </div>
 
     <!-- Header -->
-    <header class="h-20 bg-white/95 backdrop-blur border-b border-slate-200/80 shadow-sm">
+    <header class="relative z-10 h-20 bg-white/95 backdrop-blur border-b border-slate-200/80 shadow-sm">
         <nav class="mx-auto flex h-full max-w-7xl items-center justify-between px-6 sm:px-10"
              aria-label="เมนูหลัก">
 
-            <div class="flex items-center gap-6 text-base font-semibold text-slate-900 sm:text-xl">
-                <a class="inline-flex items-center gap-2 rounded-xl bg-slate-100 px-5 py-2.5 text-[#14234c] transition-all duration-200 hover:bg-[#14234c] hover:text-white shadow-sm"
+            <div class="flex items-center gap-6 text-lg font-semibold text-slate-900 sm:text-xl">
+                <a class="inline-flex items-center gap-2 rounded-xl bg-slate-100 px-6 py-2.5 text-[#14234c] transition-all duration-200 hover:bg-[#14234c] hover:text-white shadow-sm"
                    href="teacher_dashboard.php">
                     <span>หน้าหลัก</span>
                 </a>
@@ -114,58 +146,60 @@ try {
     </header>
 
     <!-- Main -->
-    <main class="flex flex-1 items-center justify-center px-4 py-10">
+    <main class="relative z-10 flex flex-1 items-center justify-center px-4 py-8 sm:px-8 sm:py-12">
 
-        <section class="login-card-animate w-full max-w-[640px] overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xl">
-            <div class="h-2 w-full bg-gradient-to-r from-[#14234c] via-[#1f3b7a] to-[#3573d4]"></div>
+        <section class="login-card-animate grid w-full max-w-6xl min-h-[600px] grid-cols-1 overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-2xl lg:grid-cols-12">
 
-            <div class="px-8 py-10 sm:px-12 sm:py-12">
+            <!-- Left Brand Panel -->
+            <div class="relative flex flex-col items-center justify-center bg-gradient-to-br from-[#14234c] via-[#1b326b] to-[#284b9e] px-8 py-14 text-center text-white lg:col-span-5 lg:px-12">
+                <div class="pointer-events-none absolute -right-12 -top-12 h-52 w-52 rounded-full bg-white/5"></div>
+                <div class="pointer-events-none absolute -bottom-16 -left-12 h-64 w-64 rounded-full bg-blue-400/10"></div>
 
-                <!-- Logo and College Name -->
-                <div class="flex flex-col items-center justify-center gap-4 text-center sm:flex-row sm:gap-6 sm:text-left">
-
+                <div class="relative z-10 flex flex-col items-center">
                     <?php if (file_exists(__DIR__ . '/logo.png')): ?>
-
-                        <img
-                            src="logo.png"
-                            alt="ตราวิทยาลัยเทคนิคสุพรรณบุรี"
-                            class="w-[108px] h-[108px] shrink-0 object-contain drop-shadow-sm transition-transform duration-300 hover:scale-105 sm:w-[120px] sm:h-[120px]"
-                        >
-
+                        <div class="flex h-44 w-44 items-center justify-center rounded-full bg-white/95 p-3.5 shadow-xl ring-4 ring-white/20 sm:h-48 sm:w-48">
+                            <img
+                                src="logo.png"
+                                alt="ตราวิทยาลัยเทคนิคสุพรรณบุรี"
+                                class="h-full w-full object-contain transition-transform duration-300 hover:scale-105"
+                            >
+                        </div>
                     <?php else: ?>
-
-                        <div class="w-[108px] h-[108px] shrink-0 rounded-full bg-red-900 text-amber-300 flex items-center justify-center font-bold text-base shadow-sm sm:w-[120px] sm:h-[120px]">
+                        <div class="flex h-40 w-40 items-center justify-center rounded-full bg-red-900 text-2xl font-bold text-amber-300 shadow-xl ring-4 ring-white/20">
                             SPTC
                         </div>
-
                     <?php endif; ?>
 
-                    <div>
-                        <h1 class="text-2xl font-bold leading-snug text-[#14234c] sm:text-3xl">
-                            วิทยาลัยเทคนิคสุพรรณบุรี
-                        </h1>
-                        <p class="mt-1 text-base font-medium text-blue-700">
-                            ระบบจองห้องประชุมและห้องคอมพิวเตอร์
-                        </p>
-                        <p class="text-xs tracking-wide text-slate-400">
-                            Suphan Buri Technical College • Meeting Room Booking System
-                        </p>
+                    <h1 class="mt-8 text-3xl font-bold leading-snug tracking-wide sm:text-4xl">
+                        วิทยาลัยเทคนิคสุพรรณบุรี
+                    </h1>
+                    <p class="mt-2.5 text-base font-medium text-blue-200 sm:text-lg">
+                        Suphan Buri Technical College
+                    </p>
+                </div>
+            </div>
+
+            <!-- Right Login Panel -->
+            <div class="flex flex-col justify-center px-8 py-14 sm:px-16 sm:py-20 lg:col-span-7">
+
+                <div class="mx-auto w-full max-w-lg text-center">
+
+                    <h2 class="text-4xl font-bold tracking-tight text-[#14234c] sm:text-5xl">
+                        เข้าสู่ระบบ
+                    </h2>
+                    <p class="mt-3.5 text-lg font-medium text-slate-500 sm:text-xl">
+                        ระบบจองห้องประชุมและห้องคอมพิวเตอร์
+                    </p>
+
+                    <div class="my-10 flex items-center gap-4">
+                        <div class="h-px flex-1 bg-slate-200"></div>
+                        <span class="text-sm font-medium uppercase tracking-wider text-slate-400 sm:text-base">บัญชีบุคลากร</span>
+                        <div class="h-px flex-1 bg-slate-200"></div>
                     </div>
-
-                </div>
-
-                <div class="my-8 flex items-center gap-4">
-                    <div class="h-px flex-1 bg-slate-200"></div>
-                    <span class="text-xs font-medium uppercase tracking-wider text-slate-400">เข้าสู่ระบบด้วยบัญชี Google</span>
-                    <div class="h-px flex-1 bg-slate-200"></div>
-                </div>
-
-                <!-- Login Form -->
-                <div class="mx-auto max-w-md text-black">
 
                     <?php if ($loginError !== ''): ?>
 
-                        <div class="mb-6 rounded-xl border border-red-300 bg-red-50 px-4 py-3.5 text-center text-sm font-medium text-red-700"
+                        <div class="mb-6 rounded-2xl border border-red-300 bg-red-50 px-5 py-4 text-center text-base font-medium text-red-700"
                              role="alert">
 
                             <?= htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8') ?>
@@ -176,7 +210,7 @@ try {
 
                     <?php if ($databaseError !== ''): ?>
 
-                        <div class="mb-6 rounded-xl border border-red-300 bg-red-50 px-4 py-3.5 text-center text-sm font-medium text-red-700"
+                        <div class="mb-6 rounded-2xl border border-red-300 bg-red-50 px-5 py-4 text-center text-base font-medium text-red-700"
                              role="alert">
 
                             <?= htmlspecialchars($databaseError, ENT_QUOTES, 'UTF-8') ?>
@@ -196,15 +230,15 @@ try {
                          data-auto_select="false">
                     </div>
 
-                    <div class="google-login-box rounded-2xl border border-slate-200 bg-slate-50/80 px-5 py-7 shadow-inner transition-all duration-200 hover:border-blue-300 hover:bg-white hover:shadow-md">
-                        <div class="g_id_signin flex justify-center text-black"
+                    <div class="google-pill-wrap my-6">
+                        <div class="g_id_signin"
                              data-type="standard"
-                             data-shape="rectangular"
+                             data-shape="pill"
                              data-theme="outline"
-                             data-text="signin_with"
+                             data-text="continue_with"
                              data-size="large"
-                             data-width="380"
-                             data-logo_alignment="left"
+                             data-width="350"
+                             data-logo_alignment="center"
                              data-locale="th">
                         </div>
                     </div>
